@@ -92,7 +92,7 @@ python manage.py runserver
 ```
 
 👨‍💻 **Developed By**
-Harsh Kasaudhan, Deepak Verma, Ankur Singh | B.Tech Computer Science | SRMCEM
+ Ankur Singh, Harsh Kasaudhan, Deepak Verma | B.Tech Computer Science | SRMCEM
 
 🏆 **Recognitions**
 Project Submissions: Google Solution Challenge 2026.
