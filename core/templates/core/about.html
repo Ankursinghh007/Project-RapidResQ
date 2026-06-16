@@ -1,0 +1,28 @@
+{% extends 'core/base.html' %}
+
+{% block title %}About Us | RapidResQ{% endblock %}
+
+{% block content %}
+    <main class="flex-grow flex flex-col items-center pt-48 px-6 pb-24">
+        <div class="max-w-4xl w-full text-center">
+            <span class="px-4 py-1.5 rounded-full border border-cyan-500/20 bg-cyan-500/5 text-[10px] font-bold uppercase tracking-[0.3em] text-cyan-400 mb-8 inline-block">Our Mission</span>
+            <h1 class="text-5xl md:text-7xl font-black tracking-normal mb-8 text-gradient uppercase">AI-Driven Crisis Management</h1>
+            <p class="text-xl md:text-2xl text-gray-400 font-medium leading-relaxed mb-16 italic font-['Plus Jakarta Sans'] max-w-3xl mx-auto">
+                "We believe that response time is the ultimate metric of institutional safety. RapidResQ eliminates the gap between facility management and official first responders."
+            </p>
+            
+            <div class="glass-card p-12 rounded-[3rem] border-[#02DEE5]/20 text-left relative overflow-hidden">
+                <div class="absolute -top-32 -right-32 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl"></div>
+                <h2 class="text-2xl font-bold uppercase tracking-widest text-[#02DEE5] mb-6">How It Started</h2>
+                <div class="w-12 h-1 bg-[#02DEE5] mb-8"></div>
+                
+                <p class="text-gray-300 leading-loose mb-6">
+                    In high-density zones like hospitality venues, schools, and corporate parks, traditional 911 systems introduce an average of 4-7 minutes of critical dispatch latency. Internal security often operates in silos, unaware of external first responder movements.
+                </p>
+                <p class="text-gray-300 leading-loose">
+                    RapidResQ was born out of the <strong>Google Solution Challenge 2026</strong>. By engineering a low-latency socket mesh powered by modern language models, we designed a decentralized framework that provides immediate, localized alerts while simultaneously triaging data directly to the police, hospital, and fire department dashboards.
+                </p>
+            </div>
+        </div>
+    </main>
+{% endblock %}

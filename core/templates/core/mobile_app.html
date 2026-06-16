@@ -1,0 +1,1111 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>RapidResQ SOS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style> body { background-color: #111827; color: white; } </style>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --bg-black: #080808;
+            --primary-cyan: #02DEE5;
+            --secondary-blue: #1F76F3;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: var(--bg-black);
+            color: #fff;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .safety-alert {
+            border-left: 4px solid var(--primary-cyan);
+            background: rgba(2, 222, 229, 0.1);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* Strobe Effect for Offline mode */
+        @keyframes strobe {
+            0% {
+                background-color: white;
+            }
+
+            50% {
+                background-color: black;
+            }
+
+            100% {
+                background-color: white;
+            }
+        }
+
+        .strobe-active {
+            animation: strobe 0.1s infinite;
+            z-index: 100;
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+        }
+
+        .chat-template {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 0.75rem 1rem;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: #9ca3af;
+            text-transform: uppercase;
+            transition: all 0.2s;
+        }
+
+        .chat-template:active {
+            background: var(--primary-cyan);
+            color: black;
+            transform: scale(0.95);
+        }
+
+        @keyframes etaPulse {
+            0% { transform: scale(1); text-shadow: 0 0 0px var(--primary-cyan); }
+            50% { transform: scale(1.1); text-shadow: 0 0 20px var(--primary-cyan); }
+            100% { transform: scale(1); text-shadow: 0 0 0px var(--primary-cyan); }
+        }
+        .eta-pulse {
+            animation: etaPulse 1s ease-in-out 3;
+        }
+    </style>
+</head>
+
+<body id="main-body" class="antialiased text-white min-h-screen flex flex-col relative overflow-x-hidden">
+
+    <div id="strobe-layer" class="hidden"></div>
+
+    <!-- Task 1: Sticky Top Navbar -->
+    <nav class="fixed top-0 w-full z-50 border-b border-white/5 bg-black/40 backdrop-blur-xl">
+        <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+            <a href="{% url 'home' %}" class="flex items-center gap-2 hover:opacity-80 transition-opacity">
+                <svg class="w-6 h-6 text-[#02DEE5]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z">
+                    </path>
+                </svg>
+                <span class="text-sm font-black uppercase tracking-normal">RapidResQ</span>
+            </a>
+            <div class="flex items-center gap-4">
+                <div class="flex items-center gap-2 bg-white/5 px-3 py-1.5 rounded-full border border-white/5">
+                    <div id="gps-status-indicator" class="w-1.5 h-1.5 rounded-full bg-yellow-500 animate-pulse"></div>
+                    <span id="gps-accuracy-text"
+                        class="text-[9px] font-bold text-gray-500 uppercase tracking-widest">Syncing</span>
+                </div>
+                <a href="{% url 'home' %}"
+                    class="text-[10px] font-black text-gray-400 hover:text-white uppercase tracking-widest border border-white/10 px-4 py-2 rounded-lg">Exit
+                    Flow</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Task 2: Offline Mode Amber Bar -->
+    <div id="offline-bar"
+        class="hidden fixed top-[65px] left-0 w-full bg-amber-500 text-black text-center py-2 z-40 shadow-2xl">
+        <p class="text-[10px] font-black uppercase tracking-[0.3em]">⚠️ Offline Mode Active - Local Survival Protocol
+        </p>
+    </div>
+
+    <div id="main-content" class="w-full max-w-[320px] mx-auto flex-grow flex flex-col items-center justify-center pt-20">
+
+        <!-- SOS TRIGGER UI -->
+        <div id="sos-ui" class="w-full flex flex-col items-center">
+            <div class="text-center mb-12">
+                <h1 class="text-4xl font-extrabold tracking-normal mb-2 uppercase">Emergency SOS</h1>
+                <p class="text-xs text-gray-500 font-bold uppercase tracking-[0.2em]">Priority Dispatch Protocol</p>
+            </div>
+            <div class="relative w-full h-20 bg-white/5 rounded-3xl flex items-center px-2 border border-white/5 overflow-hidden"
+                id="slider-container">
+                <div
+                    class="absolute w-full text-center text-gray-600 font-bold text-[10px] uppercase tracking-[0.3em] pointer-events-none select-none left-0 z-0">
+                    Slide to Dispatch</div>
+                <input type="range" min="0" max="100" value="0" id="sos-slider"
+                    class="w-full absolute inset-0 opacity-0 cursor-pointer z-20">
+                <div id="sos-thumb"
+                    class="w-16 h-16 bg-[#dc2626] rounded-2xl shadow-xl shadow-red-600/20 absolute left-2 z-10 flex items-center justify-center transition-transform duration-100">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3"
+                            d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                    </svg>
+                </div>
+            </div>
+        </div>
+
+        <!-- COUNTDOWN UI -->
+        <div id="undo-ui" class="hidden w-full glass-panel p-8 rounded-3xl border-[#02DEE5]/20 flex-col items-center">
+            <div class="w-12 h-12 rounded-full border-2 border-[#02DEE5]/20 border-t-[#02DEE5] animate-spin mb-6"></div>
+            <h2 class="text-xs font-black text-white uppercase tracking-widest mb-2 text-center">Dispatching In <span
+                    id="undo-timer">3</span>s</h2>
+            <button id="abort-btn"
+                class="w-full bg-white/5 hover:bg-white/10 text-gray-400 font-bold py-4 rounded-2xl transition-colors text-[10px] uppercase tracking-widest border border-white/5 mt-4">Abort
+                Dispatch</button>
+        </div>
+
+        <!-- AI LISTENING UI -->
+        <div id="voice-ui" class="hidden w-full flex flex-col items-center">
+            <div class="flex gap-1 mb-6 h-12 items-end">
+                <div class="w-1.5 h-4 bg-cyan-500 animate-[bounce_1s_infinite]"></div>
+                <div class="w-1.5 h-10 bg-cyan-400 animate-[bounce_1.2s_infinite]"></div>
+                <div class="w-1.5 h-6 bg-cyan-300 animate-[bounce_0.8s_infinite]"></div>
+            </div>
+            <p id="voice-status" class="text-[10px] font-black text-cyan-500 uppercase tracking-[0.3em] animate-pulse">
+                RapidResQ AI Listening...</p>
+
+            <!-- Force Alert Button -->
+            <button id="force-alert-btn"
+                class="mt-8 text-[9px] font-black text-gray-500 hover:text-white uppercase tracking-[0.2em] border border-white/10 px-6 py-3 rounded-xl transition-all">
+                Taking too long? Force Alert
+            </button>
+        </div>
+
+        <!-- EVACUATION / SURVIVAL UI -->
+        <div id="evac-ui"
+            class="hidden fixed inset-0 bg-[#080808] z-50 flex flex-col items-center p-8 pt-24 text-center overflow-y-auto">
+            <div id="evac-icon"
+                class="w-20 h-20 bg-red-500 rounded-full flex items-center justify-center mb-8 animate-pulse shadow-[0_0_50px_rgba(239,68,68,0.4)]">
+                <svg class="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3"
+                        d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z">
+                    </path>
+                </svg>
+            </div>
+            <h1 id="evac-title" class="text-5xl font-black tracking-normal mb-4 uppercase text-red-500 leading-none">
+                Evacuate</h1>
+
+            <div id="safety-box" class="w-full glass-panel p-6 rounded-2xl text-left border-l-4 border-cyan-500 mb-8">
+                <p class="text-[10px] font-black text-cyan-400 uppercase tracking-widest mb-2">Institutional
+                    Instructions</p>
+                <p id="safety-text" class="text-sm font-bold text-white leading-tight">Emergency responders are
+                    responding.</p>
+            </div>
+
+            <!-- Task 3: Dynamic Interaction Elements -->
+            <div id="medical-interaction" class="hidden w-full space-y-4 mb-8">
+                <div class="glass-panel p-4 rounded-xl border-emerald-500/20">
+                    <p class="text-[9px] font-black text-emerald-400 uppercase tracking-widest mb-3">Ambulance Dispatch
+                        Active</p>
+                    <div class="flex items-center justify-between bg-black/40 p-3 rounded-lg border border-white/5">
+                        <span class="text-[10px] font-bold text-gray-400 uppercase">Estimated Arrival</span>
+                        <span id="ambulance-timer" id="eta-display"
+                            class="text-lg font-black text-emerald-500 tracking-normal">10:00</span>
+                    </div>
+                </div>
+                <div class="flex gap-2">
+                    <input type="text" id="medical-condition-input"
+                        class="flex-grow bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-xs text-white focus:outline-none focus:border-emerald-500"
+                        placeholder="Describe condition (e.g. Bleeding)">
+                    <button onclick="sendMedicalUpdate()"
+                        class="bg-emerald-500 text-black px-4 py-3 rounded-xl font-black text-[10px] uppercase tracking-widest transition-transform active:scale-95">Send</button>
+                </div>
+            </div>
+
+            <div id="security-status" class="hidden w-full mb-8">
+                <div class="bg-red-500/10 border border-red-500/20 p-4 rounded-xl flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-2 h-2 bg-red-500 rounded-full animate-ping"></div>
+                        <span class="text-[10px] font-black text-red-500 uppercase tracking-widest">Command
+                            Alerted</span>
+                    </div>
+                    <span class="text-[9px] font-bold text-gray-400 uppercase">Police: EN ROUTE</span>
+                </div>
+            </div>
+
+            <!-- Task 2: Safety Instructions Card -->
+            <div id="offline-survival-card"
+                class="hidden w-full bg-amber-500/10 border-l-4 border-amber-500 p-6 rounded-2xl text-left mb-8">
+                <p class="text-[10px] font-black text-amber-500 uppercase tracking-widest mb-2">Safety Notice</p>
+                <p class="text-sm font-bold text-white leading-tight">Stay calm. Your local beacon is active. Rescuers
+                    are being signaled via physical SOS protocols.</p>
+            </div>
+
+            <!-- Floor Plan Map Section -->
+            <div id="exit-map-container" class="w-full glass-panel p-6 rounded-3xl mb-8 text-left relative hidden">
+                <h3 class="text-gray-500 text-[10px] font-black uppercase tracking-widest mb-4" id="nav-title">Tactical
+                    Exit Route</h3>
+                <div class="w-full aspect-square bg-black rounded-2xl overflow-hidden border border-white/5 relative">
+                    <div id="exit-map" class="absolute inset-0 w-full h-full z-10"></div>
+                </div>
+                <div id="audio-alert-container" class="mt-4 text-center">
+                    <p id="audio-status"
+                        class="text-[10px] font-bold text-[#02DEE5] uppercase tracking-widest animate-pulse hidden">🔊
+                        Playing Alert Audio...</p>
+                </div>
+            </div>
+
+            <!-- PROACTIVE GUIDANCE Section (Fallback for non-tactical emergencies) -->
+            <div id="proactive-guidance" class="hidden w-full glass-panel p-8 rounded-3xl border-[#02DEE5]/20 flex-col items-center mb-8 text-center">
+                <div id="guidance-icon" class="w-24 h-24 bg-[#02DEE5]/10 rounded-full flex items-center justify-center mb-6 border border-[#02DEE5]/20">
+                    <!-- Icon will be injected by JS -->
+                </div>
+                <h3 class="text-xs font-black text-[#02DEE5] uppercase tracking-[0.2em] mb-4">Proactive Guidance</h3>
+                <p id="guidance-text" class="text-lg font-bold text-white leading-tight mb-4">
+                    Stay calm. Follow the instructions below.
+                </p>
+                <div class="w-full h-px bg-white/5 mb-4"></div>
+                <p id="guidance-subtext" class="text-[10px] text-gray-500 font-bold uppercase tracking-widest">
+                    AI Analysis in Progress
+                </p>
+            </div>
+
+            <!-- Task 2: Local Chat Templates (Bottom) -->
+            <div id="offline-chat-ui" class="hidden w-full flex flex-col gap-3 mb-12">
+                <p class="text-[9px] font-bold text-gray-600 uppercase tracking-widest mb-2">Tap to Broadcast Locally
+                </p>
+                <div class="grid grid-cols-1 gap-2">
+                    <button class="chat-template" onclick="broadcastLocal('I AM TRAPPED')">⚠️ I am trapped</button>
+                    <button class="chat-template" onclick="broadcastLocal('I AM INJURED')">⚕️ I am injured</button>
+                    <button class="chat-template" onclick="broadcastLocal('NEED SUPPLIES')">💧 Need water /
+                        supplies</button>
+                </div>
+                <div id="local-confirm"
+                    class="hidden text-[10px] font-bold text-[#02DEE5] uppercase mt-2 animate-pulse text-center">Signal
+                    Emitted via Beacon</div>
+            </div>
+
+            <button onclick="location.reload()"
+                class="w-full bg-white/5 border border-white/10 text-white py-5 rounded-2xl text-xs font-black uppercase tracking-[0.2em] mt-auto">
+                Stop Alarm / I am Safe
+            </button>
+
+            <!-- Task 4.3: Persistence - First Aid Guides Toggle -->
+            <button onclick="toggleFirstAid()"
+                class="mt-4 text-[9px] font-black text-gray-500 hover:text-white uppercase tracking-[0.2em] flex items-center gap-2">
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path d="M9 12h6m-3-3v6m9-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                View First Aid Guides
+            </button>
+
+            <div id="first-aid-guides" class="hidden w-full mt-6 space-y-3 pb-20">
+                <div class="glass-panel p-4 rounded-xl text-left border-white/5">
+                    <p class="text-[9px] font-black text-cyan-400 uppercase mb-2">Bleeding Control</p>
+                    <p class="text-[10px] text-gray-400 leading-tight">Apply direct pressure with a clean cloth. Elevate
+                        the limb above heart level.</p>
+                </div>
+                <div class="glass-panel p-4 rounded-xl text-left border-white/5">
+                    <p class="text-[9px] font-black text-cyan-400 uppercase mb-2">Choking / CPR</p>
+                    <p class="text-[10px] text-gray-400 leading-tight">Perform 30 chest compressions followed by 2
+                        breaths. Repeat until help arrives.</p>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Task 4.1: Prominent Floating Chat UI -->
+    <div id="chat-widget" class="hidden fixed bottom-6 right-6 z-[100]">
+        <!-- Chat Bubble with Label -->
+        <div class="flex flex-col items-center gap-2">
+            <span
+                class="bg-black/80 backdrop-blur-md text-[8px] font-black text-white px-2 py-1 rounded-full border border-white/10 shadow-xl uppercase tracking-widest">Live
+                Help</span>
+            <button id="chat-bubble"
+                class="w-16 h-16 bg-[#02DEE5] rounded-full shadow-[0_0_30px_rgba(2,222,229,0.3)] flex items-center justify-center animate-pulse border-4 border-black group active:scale-95 transition-transform">
+                <svg class="w-7 h-7 text-black" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z">
+                    </path>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Chat Window -->
+        <div id="chat-window"
+            class="hidden absolute bottom-16 right-0 w-[300px] h-[400px] bg-[#0f0f0f] border border-white/10 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+            <div class="p-4 border-b border-white/5 bg-black/40 flex justify-between items-center">
+                <div>
+                    <h4 class="text-[10px] font-black uppercase tracking-widest text-white">Command Center</h4>
+                    <div class="flex items-center gap-1">
+                        <div class="w-1.5 h-1.5 bg-green-500 rounded-full"></div>
+                        <span class="text-[8px] font-bold text-gray-500 uppercase tracking-widest">Live / Online</span>
+                    </div>
+                </div>
+                <button id="close-chat" class="text-gray-500 hover:text-white"><svg class="w-4 h-4" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12">
+                        </path>
+                    </svg></button>
+            </div>
+
+            <div id="chat-messages" class="flex-grow p-4 overflow-y-auto space-y-4 text-[11px]">
+                <div class="bg-white/5 p-3 rounded-xl rounded-tl-none border border-white/5 max-w-[80%]">
+                    <p class="text-gray-400">Connected to Command. How can we assist you?</p>
+                </div>
+            </div>
+
+            <!-- Quick Tap Messages -->
+            <div class="p-2 flex gap-2 overflow-x-auto border-t border-white/5 bg-black/20 no-scrollbar">
+                <button onclick="sendQuickMessage('I AM TRAPPED')"
+                    class="whitespace-nowrap px-3 py-1.5 bg-white/5 border border-white/5 rounded-full text-[8px] font-bold text-gray-400 uppercase tracking-widest hover:bg-[#02DEE5] hover:text-black transition-colors">I'm
+                    Trapped</button>
+                <button onclick="sendQuickMessage('NEED WATER')"
+                    class="whitespace-nowrap px-3 py-1.5 bg-white/5 border border-white/5 rounded-full text-[8px] font-bold text-gray-400 uppercase tracking-widest hover:bg-[#02DEE5] hover:text-black transition-colors">Need
+                    Water</button>
+                <button onclick="sendQuickMessage('HEAVY BLEEDING')"
+                    class="whitespace-nowrap px-3 py-1.5 bg-white/5 border border-white/5 rounded-full text-[8px] font-bold text-gray-400 uppercase tracking-widest hover:bg-[#02DEE5] hover:text-black transition-colors">Bleeding</button>
+            </div>
+
+            <div class="p-4 border-t border-white/5 bg-black/40 flex gap-2">
+                <button id="chat-mic"
+                    class="p-2 bg-white/5 rounded-xl border border-white/5 text-gray-500 hover:text-[#02DEE5]"><svg
+                        class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-20a3 3 0 013 3v5a3 3 0 01-3 3 3 3 0 01-3-3V6a3 3 0 013-3z">
+                        </path>
+                    </svg></button>
+                <input type="text" id="chat-input"
+                    class="flex-grow bg-black/50 border border-white/5 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#02DEE5]"
+                    placeholder="Type help...">
+                <button id="chat-send" class="p-2 bg-[#02DEE5] rounded-xl text-black"><svg class="w-4 h-4" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path>
+                    </svg></button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Core Configuration & State ---
+        let socket = null;
+        let chatSocket = null;
+        let currentLat = 0, currentLng = 0;
+        let analysisTimeout = null;
+        let isOffline = !navigator.onLine;
+        let recognition = null; // Global recognition instance
+
+        // --- FEATURE 1: Offline Sync (IndexedDB) ---
+        const DB_NAME = 'SOSQueueDB';
+        const STORE_NAME = 'alerts';
+
+        const openDB = () => {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open(DB_NAME, 1);
+                request.onupgradeneeded = e => e.target.result.createObjectStore(STORE_NAME, { keyPath: 'id', autoIncrement: true });
+                request.onsuccess = e => resolve(e.target.result);
+                request.onerror = e => reject(e.target.error);
+            });
+        };
+
+        async function queueSOS(data) {
+            const db = await openDB();
+            const tx = db.transaction(STORE_NAME, 'readwrite');
+            tx.objectStore(STORE_NAME).add({ ...data, timestamp: new Date().toISOString() });
+            console.log("SOS Queued in IndexedDB");
+
+            // UI Feedback
+            const bar = document.getElementById('offline-bar');
+            bar.classList.remove('hidden');
+            bar.innerHTML = `<p class="text-[10px] font-black uppercase tracking-[0.3em] animate-pulse">📡 SOS Queued - Waiting for Network...</p>`;
+            if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+        }
+
+        async function syncPendingAlerts() {
+            if (!navigator.onLine || !socket || socket.readyState !== WebSocket.OPEN) return;
+
+            const db = await openDB();
+            const tx = db.transaction(STORE_NAME, 'readwrite');
+            const store = tx.objectStore(STORE_NAME);
+            const request = store.getAll();
+
+            request.onsuccess = async () => {
+                const alerts = request.result;
+                if (alerts.length === 0) return;
+
+                console.log(`Syncing ${alerts.length} pending alerts...`);
+                alerts.forEach(alert => {
+                    const payload = { ...alert, type: 'raw_voice_transcript', is_delayed: true };
+                    socket.send(JSON.stringify(payload));
+                });
+
+                const clearTx = db.transaction(STORE_NAME, 'readwrite');
+                clearTx.objectStore(STORE_NAME).clear();
+
+                // Restore UI
+                document.getElementById('offline-bar').classList.add('hidden');
+                console.log("Offline Queue Cleared.");
+            };
+        }
+
+        window.addEventListener('online', () => {
+            console.log("Network restored. Attempting sync...");
+            setTimeout(syncPendingAlerts, 2000); // Small buffer for WS reconnection
+        });
+
+        const UI = {
+            sos: document.getElementById('sos-ui'),
+            voice: document.getElementById('voice-ui'),
+            undo: document.getElementById('undo-ui'),
+            evac: document.getElementById('evac-ui'),
+            slider: document.getElementById('sos-slider'),
+            thumb: document.getElementById('sos-thumb'),
+            status: document.getElementById('voice-status'),
+            timer: document.getElementById('undo-timer')
+        };
+
+        // --- 1. RESET & TRIGGER MECHANISM (FLUID SLIDER) ---
+        function initSOSMechanism() {
+            UI.slider.addEventListener('input', (e) => {
+                const val = e.target.value;
+                const containerWidth = document.getElementById('slider-container').clientWidth;
+                const maxTranslate = containerWidth - UI.thumb.clientWidth - 16;
+                UI.thumb.style.transform = `translateX(${(val / 100) * maxTranslate}px)`;
+
+                // Visual heat feedback
+                const redIntensity = Math.floor((val / 100) * 255);
+                UI.thumb.style.backgroundColor = `rgb(${redIntensity}, 38, 38)`;
+            });
+
+            UI.slider.addEventListener('change', (e) => {
+                if (e.target.value >= 95) {
+                    executeSOS();
+                } else {
+                    // Snap back
+                    UI.slider.value = 0;
+                    UI.thumb.style.transform = 'translateX(0px)';
+                    UI.thumb.style.backgroundColor = '#dc2626';
+                }
+            });
+        }
+
+        function executeSOS() {
+            // Instant UI Switch to Dark Pulsing Screen
+            UI.sos.classList.add('hidden');
+            UI.voice.classList.replace('hidden', 'flex');
+            UI.status.textContent = "RapidResQ AI is Listening...";
+
+            // Task 1.3: Start Web Speech API Immediately
+            startVoiceCapture();
+        }
+
+        // --- 2. STABILIZED VOICE PROCESSING ---
+        function startVoiceCapture() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                fallbackToManualDispatch("Speech API Unsupported");
+                return;
+            }
+
+            recognition = new SpeechRecognition();
+            recognition.lang = 'en-US';
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 1;
+
+            recognition.onstart = () => {
+                console.log("Mic Active");
+                if (navigator.vibrate) navigator.vibrate(100);
+            };
+
+            recognition.onresult = (event) => {
+                const transcript = event.results[0][0].transcript;
+                UI.status.textContent = "RapidResQ AI ANALYZING...";
+                sendSOSSignal(transcript);
+
+                // Timeout Guard: 7s
+                analysisTimeout = setTimeout(() => fallbackToManualDispatch("AI Latency"), 7000);
+            };
+
+            recognition.onerror = (err) => {
+                console.error("Mic Error:", err.error);
+                fallbackToManualDispatch("Voice capture failed");
+            };
+
+            recognition.onend = () => recognition.stop();
+            recognition.start();
+        }
+
+        // --- FEATURE 4: Spatial Intelligence (Haversine) ---
+        function calculateDistanceMeters(lat1, lon1, lat2, lon2) {
+            const R = 6371e3; // Earth's radius in meters
+            const φ1 = lat1 * Math.PI / 180;
+            const φ2 = lat2 * Math.PI / 180;
+            const Δφ = (lat2 - lat1) * Math.PI / 180;
+            const Δλ = (lon2 - lon1) * Math.PI / 180;
+
+            const a = Math.sin(Δφ / 2) * Math.sin(Δφ / 2) +
+                      Math.cos(φ1) * Math.cos(φ2) *
+                      Math.sin(Δλ / 2) * Math.sin(Δλ / 2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+
+            return R * c; // Distance in meters
+        }
+
+        function showSafeZoneNotification(data) {
+            UI.voice.classList.add('hidden');
+            UI.sos.classList.add('hidden');
+            UI.undo.classList.add('hidden');
+            
+            const evacTitle = document.getElementById('evac-title');
+            const safetyText = document.getElementById('safety-text');
+            const evacIcon = document.getElementById('evac-icon');
+            const safetyBox = document.getElementById('safety-box');
+            
+            evacTitle.textContent = "🛡️ SECTOR SECURE";
+            evacTitle.className = "text-4xl font-black tracking-normal mb-4 uppercase text-emerald-500 leading-none";
+            evacIcon.style.backgroundColor = "#10b981";
+            evacIcon.innerHTML = `<svg class="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>`;
+            safetyBox.style.borderLeftColor = "#10b981";
+            
+            safetyText.innerHTML = "Safe Zone: Emergency reported in another sector. You are safe. Please keep pathways clear for responders.";
+            
+            UI.evac.classList.replace('hidden', 'flex');
+            document.getElementById('strobe-layer').classList.add('hidden'); // Disable strobe for safe zones
+        }
+
+        function fallbackToManualDispatch(reason) {
+            console.warn("Manual Fallback:", reason);
+            showEvacuation({
+                category: "🚨 SOS DISPATCHED",
+                safety_guide: "AI offline. Help is arriving. Evacuate via nearest exit.",
+                voice_message: "Emergency alert active. Help is on the way."
+            });
+        }
+
+        // --- 3. SYSTEM SYNC ---
+        function connectAlerts() {
+            if (!navigator.onLine) return;
+            const protocol = location.protocol === 'https:' ? 'wss://' : 'ws://';
+            
+            // Fix: WebSocket Race Condition Guard
+            if (socket) {
+                if (socket.readyState === WebSocket.CONNECTING || socket.readyState === WebSocket.OPEN) {
+                    console.log("Alerts WebSocket already active. Skipping re-initialization.");
+                    return;
+                }
+                socket.onclose = null;
+                socket.close();
+            }
+
+            socket = new WebSocket(`${protocol}${location.host}/ws/alerts/`);
+
+            socket.onmessage = (e) => {
+                const data = JSON.parse(e.data);
+                console.log("WebSocket Payload (Alerts):", data);
+
+                if (data.type === 'global_evacuation') {
+                    // 1. Vibration
+                    if (navigator.vibrate) { navigator.vibrate([1000, 500, 1000, 500, 2000]); }
+                    
+                    // 2. Visual Update (Fixed to prevent UI blanking)
+                    document.getElementById('main-body').classList.add('bg-red-900');
+                    showEvacuation({
+                        category: "🚨 MASS EVACUATION",
+                        case_type: "GENERAL_CASE",
+                        safety_guide: data.message,
+                        voice_message: data.message
+                    });
+                    
+                    // 3. Effect
+                    document.getElementById('strobe-layer').classList.replace('hidden', 'strobe-active');
+                    return;
+                }
+
+                if (data.type === 'emergency_confirmed') {
+                    if (analysisTimeout) clearTimeout(analysisTimeout);
+                    
+                    // --- DYNAMIC GEO-FENCING FILTER ---
+                    const alertLat = parseFloat(data.lat);
+                    const alertLng = parseFloat(data.lng);
+
+                    // If coordinates are provided and user location is known
+                    if (alertLat && alertLng && alertLat !== 0 && currentLat !== 0) {
+                        const distance = calculateDistanceMeters(currentLat, currentLng, alertLat, alertLng);
+                        console.log(`[GEO-FENCE] Incident detected at ${distance.toFixed(1)}m`);
+
+                        if (distance <= 100) {
+                            // Critical Zone: Trigger Full Red Alert
+                            showEvacuation(data);
+                        } else {
+                            // Safe Zone: Trigger Subtle Info UI
+                            showSafeZoneNotification(data);
+                        }
+                    } else {
+                        // Fallback: If coordinates are missing/0, assume Venue-Wide Alert (Safety First)
+                        showEvacuation(data);
+                    }
+                }
+            };
+            socket.onclose = () => {
+                console.log("Alerts socket closed. Reconnecting...");
+                setTimeout(connectAlerts, 2000);
+            };
+        }
+
+        function sendSOSSignal(transcript) {
+            const payload = {
+                type: 'raw_voice_transcript',
+                transcript: transcript,
+                location: `Lat: ${currentLat.toFixed(5)}, Lng: ${currentLng.toFixed(5)}`
+            };
+
+            if (navigator.onLine && socket && socket.readyState === WebSocket.OPEN) {
+                socket.send(JSON.stringify(payload));
+            } else {
+                // DTN Interception
+                queueSOS(payload);
+                triggerLocalBeacon();
+            }
+        }
+
+        // --- Dynamic UI State Management ---
+        function sendMedicalUpdate() {
+            const input = document.getElementById('medical-condition-input');
+            if (input.value && chatSocket) {
+                chatSocket.send(JSON.stringify({ message: `Condition: ${input.value}`, sender_id: 'user' }));
+                input.value = '';
+                if (navigator.vibrate) navigator.vibrate(50);
+            }
+        }
+
+        function startAmbulanceCountdown() {
+            let time = 600; // 10 minutes
+            const timerDisplay = document.getElementById('ambulance-timer');
+            const interval = setInterval(() => {
+                const mins = Math.floor(time / 60);
+                const secs = time % 60;
+                if (timerDisplay) timerDisplay.textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
+                if (--time < 0) clearInterval(interval);
+            }, 1000);
+        }
+
+        let leafletMap = null;
+        let userMarker = null;
+
+        function initLeafletMap(lat, lng) {
+            if (leafletMap) {
+                leafletMap.setView([lat, lng], 17);
+                if (userMarker) userMarker.setLatLng([lat, lng]);
+                return;
+            }
+
+            leafletMap = L.map('exit-map', {
+                zoomControl: false,
+                attributionControl: false
+            }).setView([lat, lng], 17);
+
+            // Blueprint / Technical Style Tile Layer
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                maxZoom: 20,
+                className: 'blueprint-tiles'
+            }).addTo(leafletMap);
+
+            userMarker = L.circleMarker([lat, lng], {
+                radius: 8,
+                fillColor: "#02DEE5",
+                color: "#fff",
+                weight: 2,
+                opacity: 1,
+                fillOpacity: 0.8
+            }).addTo(leafletMap).bindTooltip("YOU", { permanent: true, direction: 'top' });
+        }
+
+        function showEvacuation(data) {
+            // Restore visibility of main containers (Prevent blanking)
+            UI.voice.classList.add('hidden');
+            UI.sos.classList.add('hidden');
+            UI.undo.classList.add('hidden');
+            UI.evac.classList.replace('hidden', 'flex');
+
+            const evacTitle = document.getElementById('evac-title');
+            const safetyText = document.getElementById('safety-text');
+            const medUI = document.getElementById('medical-interaction');
+            const secUI = document.getElementById('security-status');
+            const evacIcon = document.getElementById('evac-icon');
+            const safetyBox = document.getElementById('safety-box');
+            const mapContainer = document.getElementById('exit-map-container');
+            const guidanceBlock = document.getElementById('proactive-guidance');
+
+            if (!evacTitle || !safetyText) return;
+
+            // Reset dynamic states
+            medUI.classList.add('hidden');
+            secUI.classList.add('hidden');
+            evacTitle.className = "text-5xl font-black tracking-normal mb-4 uppercase leading-none"; // Reset classes
+
+            let eta = "Calculating...";
+            let themeColor = "#ef4444"; // Default Red
+            const category = (data.category || data.case_type || "").toUpperCase();
+
+            // 1. Task 1 & 3: Mapping & ETAs
+            if (data.case_type === 'MEDICAL_CASE') {
+                evacTitle.textContent = "🚨 MEDICAL EMERGENCY";
+                if (!data.safety_guide || data.safety_guide.includes("Emergency responders are responding")) {
+                    data.safety_guide = "Medical team dispatched. Please tell us: What is the patient's condition? (Breathing issue, Injury, or Unconscious?)";
+                }
+                eta = "Ambulance ETA: 4-6 MINS";
+                themeColor = "#1F76F3"; // Blue for Medical
+                medUI.classList.remove('hidden');
+                evacTitle.classList.add('text-blue-500');
+                evacIcon.style.backgroundColor = themeColor;
+                safetyBox.style.borderLeftColor = themeColor;
+                startAmbulanceCountdown();
+            }
+            else if (data.case_type === 'FIRE_CASE') {
+                evacTitle.textContent = "🚨 FIRE EMERGENCY";
+                eta = "Firefighter ETA: 5-8 MINS";
+                themeColor = "#f97316"; // Orange for Fire
+                evacTitle.classList.add('text-orange-500');
+                evacIcon.style.backgroundColor = themeColor;
+                safetyBox.style.borderLeftColor = themeColor;
+            }
+            else if (data.case_type === 'SECURITY_CASE') {
+                evacTitle.textContent = "🚨 SECURITY ALERT";
+                eta = "Police ETA: 3-5 MINS";
+                themeColor = "#eab308"; // Yellow for Security
+                secUI.classList.remove('hidden');
+                evacTitle.classList.add('text-yellow-500');
+                evacIcon.style.backgroundColor = themeColor;
+                safetyBox.style.borderLeftColor = themeColor;
+            } else if (category.includes('MASS EVACUATION')) {
+                evacTitle.textContent = "🚨 EVACUATE";
+                evacTitle.classList.add('text-red-600');
+            } else {
+                evacTitle.textContent = "🚨 SOS ACTIVE";
+                evacTitle.classList.add('text-red-500');
+            }
+
+            // --- SMART CONDITIONAL DISPLAY LOGIC ---
+            const needsTacticalMap = category.includes('FIRE') || category.includes('SECURITY') || category.includes('CRITICAL') || category.includes('EVACUATION');
+            
+            if (needsTacticalMap) {
+                mapContainer.classList.remove('hidden');
+                guidanceBlock.classList.add('hidden');
+                setTimeout(() => {
+                    initLeafletMap(currentLat || 30.7699, currentLng || 76.5756);
+                    renderNavigation(data.category, data.case_type);
+                }, 100);
+            } else {
+                mapContainer.classList.add('hidden');
+                guidanceBlock.classList.replace('hidden', 'flex');
+                
+                // Inject Guidance UI
+                const guidanceIcon = document.getElementById('guidance-icon');
+                const guidanceText = document.getElementById('guidance-text');
+                const guidanceSub = document.getElementById('guidance-subtext');
+                
+                if (data.case_type === 'MEDICAL_CASE') {
+                    guidanceIcon.innerHTML = `<svg class="w-12 h-12 text-[#1F76F3]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg>`;
+                    guidanceText.textContent = "Medical Help is En Route";
+                    guidanceSub.textContent = "Keep the patient still and warm.";
+                } else {
+                    guidanceIcon.innerHTML = `<svg class="w-12 h-12 text-[#02DEE5]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
+                    guidanceText.textContent = "Immediate Response Active";
+                    guidanceSub.textContent = "Responders are navigating to your GPS.";
+                }
+            }
+
+            // Fix AI Parsing Error: Strictly bind AI instruction text to correct payload keys
+            const instructionText = data.safety_guide || data.actionable_guidance || (data.alert ? data.alert.message : null) || data.message || "Emergency responders are responding.";
+            safetyText.innerText = instructionText;
+            safetyText.innerHTML += `<br><br><span class="text-[10px] font-black uppercase tracking-[0.2em]" style="color: ${themeColor}">${eta}</span>`;
+
+            if (UI.status) UI.status.textContent = "Active Response";
+
+            // 4. Voice Sync with exact instruction
+            playAlertAudio(instructionText, () => {
+                // Task 1.4: Keep mic active for Medical follow-up
+                if (data.case_type === 'MEDICAL_CASE') {
+                    setTimeout(() => startVoiceCapture(), 1000);
+                }
+            });
+
+            if (data.incident_id) initChat(data.incident_id);
+        }
+
+        function playAlertAudio(text, callback) {
+            // Patch SpeechSynthesis Error: Wrapped in try...catch and check support
+            if (!('speechSynthesis' in window)) {
+                if (callback) callback();
+                return;
+            }
+
+            try {
+                // Cancel any current speech
+                window.speechSynthesis.cancel();
+
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.rate = 0.9; // Slightly slower for clarity
+                utterance.pitch = 1.0;
+
+                utterance.onend = () => {
+                    const audioStatus = document.getElementById('audio-status');
+                    if (audioStatus) audioStatus.classList.add('hidden');
+                    if (callback) callback();
+                };
+
+                utterance.onerror = (event) => {
+                    console.error('SpeechSynthesis error:', event);
+                    const audioStatus = document.getElementById('audio-status');
+                    if (audioStatus) audioStatus.classList.add('hidden');
+                    if (callback) callback();
+                };
+
+                window.speechSynthesis.speak(utterance);
+
+                // Show audio status
+                const audioStatus = document.getElementById('audio-status');
+                if (audioStatus) {
+                    audioStatus.classList.remove('hidden');
+                }
+            } catch (e) {
+                console.warn('Audio blocked by browser or SpeechSynthesis crash');
+                if (callback) callback();
+            }
+        }
+
+        function renderNavigation(category, caseType) {
+            if (!leafletMap) return;
+
+            // Clear existing layers except base map and user marker
+            leafletMap.eachLayer((layer) => {
+                if (layer !== userMarker && layer instanceof L.Path) {
+                    leafletMap.removeLayer(layer);
+                }
+            });
+
+            // Draw a technical "Blueprint" route
+            const lat = currentLat || 30.7699;
+            const lng = currentLng || 76.5756;
+            
+            const exitLat = lat + 0.002;
+            const exitLng = lng + 0.002;
+
+            const route = L.polyline([[lat, lng], [exitLat, exitLng]], {
+                color: '#02DEE5',
+                weight: 4,
+                dashArray: '10, 10',
+                opacity: 0.8
+            }).addTo(leafletMap);
+
+            const exitLabel = (caseType === 'MEDICAL_CASE') ? 'MED-BAY' : 'EXIT';
+            const exitIcon = L.divIcon({
+                className: 'custom-div-icon',
+                html: `<div class="w-6 h-6 rounded-full bg-red-600 border-2 border-white flex items-center justify-center shadow-lg animate-pulse"><span class="text-[8px] font-black text-white">${exitLabel}</span></div>`,
+                iconSize: [24, 24],
+                iconAnchor: [12, 12]
+            });
+
+            L.marker([exitLat, exitLng], { icon: exitIcon }).addTo(leafletMap);
+            
+            leafletMap.fitBounds(route.getBounds(), { padding: [50, 50] });
+        }
+
+        function triggerLocalBeacon() {
+            const strobe = document.getElementById('strobe-layer');
+            if (strobe) strobe.classList.replace('hidden', 'strobe-active');
+            showEvacuation({ category: "OFFLINE SOS", safety_guide: "Network lost. Local beacon active." });
+        }
+
+        function toggleFirstAid() {
+            const guides = document.getElementById('first-aid-guides');
+            if (!guides) return;
+            guides.classList.toggle('hidden');
+            if (!guides.classList.contains('hidden')) {
+                guides.scrollIntoView({ behavior: 'smooth' });
+            }
+        }
+
+        function initChat(id) {
+            console.log("[CHAT] Initializing for incident:", id);
+            
+            // Fix: WebSocket Race Condition Guard (Critical)
+            if (chatSocket) {
+                if (chatSocket.readyState === WebSocket.CONNECTING || chatSocket.readyState === WebSocket.OPEN) {
+                    console.log("Chat WebSocket already active. Skipping re-initialization.");
+                    return;
+                }
+                chatSocket.onclose = null;
+                chatSocket.close();
+            }
+
+            document.getElementById('chat-widget').classList.remove('hidden');
+            
+            const protocol = location.protocol === 'https:' ? 'wss://' : 'ws://';
+            const chatUrl = `${protocol}${location.host}/ws/chat/${id}/`;
+            
+            chatSocket = new WebSocket(chatUrl);
+            
+            const msgBox = document.getElementById('chat-messages');
+            const chatInp = document.getElementById('chat-input');
+            const chatSend = document.getElementById('chat-send');
+            const chatMic = document.getElementById('chat-mic');
+
+            chatSocket.onmessage = (e) => {
+                const data = JSON.parse(e.data);
+                console.log("WebSocket Payload (Chat):", data);
+
+                // --- SYNC BUG FIX: Update ETA Dynamically ---
+                if (data.type === 'eta_update') {
+                    const etaDisplay = document.getElementById('eta-display') || document.getElementById('ambulance-timer');
+                    if (etaDisplay) {
+                        etaDisplay.innerText = "Arriving in: " + data.eta + " mins";
+                        etaDisplay.classList.remove('eta-pulse');
+                        void etaDisplay.offsetWidth; // Trigger reflow
+                        etaDisplay.classList.add('eta-pulse');
+                    }
+                    return;
+                }
+
+                const div = document.createElement('div');
+                
+                if (data.sender_id === 'user') {
+                    div.className = "bg-cyan-500 text-black p-3 rounded-2xl rounded-tr-none ml-auto max-w-[85%] shadow-lg transition-all transform scale-100";
+                } else if (data.is_ai || data.sender_id === 'ai_assistant') {
+                    div.className = "bg-indigo-600/90 text-white p-3 rounded-2xl rounded-tl-none mr-auto max-w-[85%] border border-indigo-400/30 shadow-[0_0_15px_rgba(79,70,229,0.3)] animate-pulse";
+                    div.innerHTML = `<p class="text-[8px] font-black uppercase tracking-widest opacity-70 mb-1">🤖 AI Assistant</p>`;
+
+                    // Update the main instruction block dynamically
+                    const safetyText = document.getElementById('safety-text');
+                    if (safetyText) {
+                        const instructionText = data.safety_guide || data.actionable_guidance || (data.alert ? data.alert.message : null) || data.message || "Emergency responders are on the way.";
+                        safetyText.innerText = instructionText;
+                    }
+                } else {
+                    div.className = "bg-white/10 text-white p-3 rounded-2xl rounded-tl-none mr-auto max-w-[85%] border border-white/5";
+                    div.innerHTML = `<p class="text-[8px] font-black uppercase tracking-widest opacity-70 mb-1">👮 Command</p>`;
+                }
+                
+                const p = document.createElement('p');
+                p.className = "text-[11px] font-bold leading-tight";
+                p.textContent = data.message;
+                div.appendChild(p);
+                
+                if (msgBox) {
+                    msgBox.appendChild(div);
+                    div.scrollIntoView({ behavior: 'smooth', block: 'end' });
+                }
+                if (data.is_ai) playAlertAudio(data.message); // AI speaks back
+            };
+
+            const sendMessage = () => {
+                const text = chatInp ? chatInp.value.trim() : "";
+                if (!text) return;
+                
+                if (chatSocket && chatSocket.readyState === WebSocket.OPEN) {
+                    chatSocket.send(JSON.stringify({ 
+                        type: "chat_message",
+                        message: text
+                    }));
+                    if (chatInp) { chatInp.value = ''; chatInp.focus(); }
+                }
+            };
+
+            if (chatSend) chatSend.onclick = (e) => { e.preventDefault(); sendMessage(); };
+            if (chatInp) chatInp.onkeypress = (e) => { if (e.key === 'Enter') sendMessage(); };
+
+            // Web Speech API for Chat Mic
+            if (chatMic) {
+                const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+                if (SpeechRecognition) {
+                    const recognition = new SpeechRecognition();
+                    recognition.lang = 'en-US';
+                    recognition.continuous = false;
+                    recognition.interimResults = false;
+                    
+                    let isListening = false; // State flag
+
+                    chatMic.onclick = () => {
+                        if (isListening) recognition.stop();
+                        else recognition.start();
+                    };
+
+                    recognition.onstart = () => {
+                        isListening = true;
+                        chatMic.classList.add('text-red-500', 'animate-pulse');
+                    };
+
+                    recognition.onresult = (event) => {
+                        const transcript = event.results[0][0].transcript;
+                        if (chatInp) { chatInp.value = transcript; chatInp.focus(); }
+                    };
+
+                    recognition.onend = () => {
+                        isListening = false;
+                        chatMic.classList.remove('text-red-500', 'animate-pulse');
+                    };
+                }
+            }
+        }
+
+        window.sendQuickMessage = (text) => { 
+            if (chatSocket && chatSocket.readyState === WebSocket.OPEN) {
+                chatSocket.send(JSON.stringify({ message: text, sender_id: 'user' }));
+            }
+        };
+
+        // --- Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('/sw.js').catch(err => console.error("SW Error:", err));
+            }
+
+            initSOSMechanism();
+            connectAlerts();
+
+            navigator.geolocation.watchPosition(pos => {
+                currentLat = pos.coords.latitude;
+                currentLng = pos.coords.longitude;
+                const gpsInd = document.getElementById('gps-status-indicator');
+                if (gpsInd) gpsInd.className = 'w-1.5 h-1.5 rounded-full bg-green-500';
+            });
+
+            const chatBub = document.getElementById('chat-bubble');
+            const chatWin = document.getElementById('chat-window');
+            const closeChat = document.getElementById('close-chat');
+            const abortBtn = document.getElementById('abort-btn');
+
+            if (chatBub) chatBub.onclick = () => chatWin.classList.toggle('hidden');
+            if (closeChat) closeChat.onclick = () => chatWin.classList.add('hidden');
+            if (abortBtn) abortBtn.onclick = () => location.reload();
+
+            // FORCE ALERT Button Logic
+            const forceAlertBtn = document.getElementById('force-alert-btn');
+            if (forceAlertBtn) {
+                forceAlertBtn.onclick = () => {
+                    if (recognition) recognition.stop();
+                    
+                    if (socket && socket.readyState === WebSocket.OPEN) {
+                        socket.send(JSON.stringify({ 
+                            'type': 'raw_voice_transcript',
+                            'transcript': 'EMERGENCY: User forced manual alert. Immediate assistance required.',
+                            'location': `Lat: ${currentLat.toFixed(5)}, Lng: ${currentLng.toFixed(5)}`
+                        }));
+                    } else {
+                        fallbackToManualDispatch("User Forced Alert (Offline)");
+                    }
+                    
+                    showEvacuation({
+                        category: "🚨 MANUAL ALERT",
+                        case_type: "GENERAL_CASE",
+                        safety_guide: "Manual SOS triggered. Responders alerted. Remain in a safe location.",
+                        voice_message: "Manual emergency alert activated."
+                    });
+                };
+            }
+        });
+    </script>
+</body>
+
+</html>

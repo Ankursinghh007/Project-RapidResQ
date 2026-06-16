@@ -1,0 +1,78 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Contact & Inquiry | RapidResQ{% endblock %}
+
+{% block content %}
+    <main class="flex-grow flex flex-col items-center pt-40 px-6 pb-24 relative overflow-hidden">
+        <!-- Background accents -->
+        <div class="absolute top-1/4 right-10 w-96 h-96 bg-[#02DEE5]/5 rounded-full blur-[100px] pointer-events-none"></div>
+
+        <div class="max-w-7xl w-full grid grid-cols-1 lg:grid-cols-2 gap-16 lg:gap-24 relative z-10">
+            <!-- Left: Contact Details -->
+            <div class="flex flex-col justify-center">
+                <span class="px-4 py-1.5 rounded-full border border-cyan-500/20 bg-cyan-500/5 text-[10px] font-bold uppercase tracking-[0.3em] text-cyan-400 mb-8 inline-block w-max">Institutional Acquisition</span>
+                <h1 class="text-4xl md:text-6xl font-black tracking-normal mb-8 uppercase text-white">Upgrade Your<br/><span class="text-gradient">Safety Infrastructure</span></h1>
+                
+                <p class="text-gray-400 leading-loose mb-12 max-w-lg">
+                    Whether you are outfitting a high-density hotel or an entire hospital ward, our engineers will integrate the RapidResQ WebSocket mesh into your existing hardware footprint without disrupting daily operations.
+                </p>
+
+                <div class="flex flex-col gap-8">
+                    <div class="flex items-center gap-6">
+                        <div class="w-14 h-14 bg-white/5 rounded-2xl flex items-center justify-center border border-white/10">
+                            <span class="text-xl">📧</span>
+                        </div>
+                        <div>
+                            <p class="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-1">Direct Engineering Support</p>
+                            <a href="mailto:support@rapidresq.com" class="text-lg font-bold text-white hover:text-[#02DEE5] transition-colors">support@rapidresq.com</a>
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-center gap-6">
+                        <div class="w-14 h-14 bg-white/5 rounded-2xl flex items-center justify-center border border-white/10">
+                            <span class="text-xl">📍</span>
+                        </div>
+                        <div>
+                            <p class="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-1">Global Headquarters</p>
+                            <p class="text-lg font-bold text-white">Google Developer Ecosystem</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: Form -->
+            <div class="glass-card p-10 md:p-14 rounded-[3rem] border border-white/10 relative">
+                <h2 class="text-2xl font-bold uppercase tracking-widest text-white mb-2">Request Demo</h2>
+                <p class="text-[11px] text-gray-500 uppercase tracking-widest mb-10">Hardware deployment analysis included</p>
+
+                <form class="flex flex-col gap-6">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-2">Facility Name</label>
+                            <input type="text" placeholder="Grand Resort / Mercy Hospital" class="w-full bg-black/50 border border-white/10 rounded-xl px-5 py-4 text-white focus:outline-none focus:border-[#02DEE5] focus:ring-1 focus:ring-[#02DEE5] transition-all text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-2">Total Rooms / Beds</label>
+                            <input type="number" placeholder="500+" class="w-full bg-black/50 border border-white/10 rounded-xl px-5 py-4 text-white focus:outline-none focus:border-[#02DEE5] focus:ring-1 focus:ring-[#02DEE5] transition-all text-sm">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-2">Contact Email</label>
+                        <input type="email" placeholder="admin@domain.com" class="w-full bg-black/50 border border-white/10 rounded-xl px-5 py-4 text-white focus:outline-none focus:border-[#02DEE5] focus:ring-1 focus:ring-[#02DEE5] transition-all text-sm">
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-2">Integration Needs</label>
+                        <textarea rows="3" placeholder="Describe current security protocols and desired enhancements..." class="w-full bg-black/50 border border-white/10 rounded-xl px-5 py-4 text-white focus:outline-none focus:border-[#02DEE5] focus:ring-1 focus:ring-[#02DEE5] transition-all text-sm resize-none"></textarea>
+                    </div>
+
+                    <button type="button" class="w-full py-5 rounded-xl bg-white text-black font-black uppercase tracking-[0.2em] hover:bg-[#02DEE5] transition-all shadow-xl mt-4">
+                        Initialize Contact <span class="ml-2">→</span>
+                    </button>
+                    <p class="text-[9px] text-gray-600 font-medium uppercase tracking-widest text-center mt-2">SSL Encrypted Channel</p>
+                </form>
+            </div>
+        </div>
+    </main>
+{% endblock %}
